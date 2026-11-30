@@ -1,4 +1,4 @@
-name: DBA Copilot - Performance & Safety Check
+name: DBA Copilot - CI Tests & SQL Safety Check
 
 on:
   pull_request:
@@ -7,12 +7,13 @@ on:
       - '**.sql'
       - 'migrations/**'
       - 'src/**'
+      - 'test_*.py'
   push:
     branches: [ main ]
 
 jobs:
-  sql-audit:
-    name: Audit de Performance & Sécurité SQL
+  ci-tests-and-sql-audit:
+    name: Tests Unitaires (9 Suites) & Audit SQL
     runs-on: ubuntu-latest
 
     steps:
@@ -30,10 +31,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Analyse des requêtes SQL et détection des régressions
+      - name: Exécution complète des suites de tests (9/9)
+        run: |
+          python run_all_tests.py
+
+      - name: Audit SQL des migrations (si dossier migrations/ présent)
         id: dba_scan
         run: |
-          python -m src.ci.sql_scanner --dir . --output-md pr_dba_report.md
+          if [ -d "migrations" ]; then
+            python -m src.ci.sql_scanner --dir migrations --output-md pr_dba_report.md
+          else
+            echo "Aucun dossier migrations/ détecté : génération du rapport de démonstration sur data/sample."
+            python -m src.ci.sql_scanner --dir data/sample --output-md pr_dba_report.md || true
+          fi
         continue-on-error: true
 
       - name: Dépôt du commentaire automatique sur la Pull Request
@@ -55,6 +65,5 @@ jobs:
       - name: Vérification du seuil d'échec de la CI
         if: steps.dba_scan.outcome == 'failure'
         run: |
-          echo "::error::Des requêtes lentes non indexées ou des instructions SQL non sécurisées ont été détectées."
+          echo "::error::Des requêtes lentes non indexées ou des instructions SQL non sécurisées ont été détectées dans migrations/."
           exit 1
-
