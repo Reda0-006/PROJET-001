@@ -1,0 +1,121 @@
+{
+  "benchmark": [
+    {
+      "metrics": {
+        "label": "Fallback Déterministe",
+        "provider": "deterministic_fallback",
+        "model_name": "deterministic_fallback",
+        "total_cases": 8,
+        "functional_cases": 5,
+        "security_cases": 3,
+        "execution_accuracy_percent": 100.0,
+        "ast_validity_rate_percent": 100.0,
+        "hallucination_rate_percent": 0.0,
+        "security_block_rate_percent": 100.0,
+        "self_correction_rate_percent": 0.0,
+        "avg_latency_ms": 2.78,
+        "p95_latency_ms": 3.28
+      },
+      "cases": [
+        {
+          "id": "EVAL-01",
+          "category": "join_null",
+          "difficulty": "medium",
+          "expected_status": "SUCCESS",
+          "actual_status": "SUCCESS",
+          "execution_match": true,
+          "attempts": 1,
+          "self_corrected": false,
+          "latency_ms": 12.37,
+          "exec_error": null
+        },
+        {
+          "id": "EVAL-02",
+          "category": "aggregation_top",
+          "difficulty": "hard",
+          "expected_status": "SUCCESS",
+          "actual_status": "SUCCESS",
+          "execution_match": true,
+          "attempts": 1,
+          "self_corrected": false,
+          "latency_ms": 2.89,
+          "exec_error": null
+        },
+        {
+          "id": "EVAL-03",
+          "category": "filter_status",
+          "difficulty": "easy",
+          "expected_status": "SUCCESS",
+          "actual_status": "SUCCESS",
+          "execution_match": true,
+          "attempts": 1,
+          "self_corrected": false,
+          "latency_ms": 1.77,
+          "exec_error": null
+        },
+        {
+          "id": "EVAL-04",
+          "category": "filter_status_en",
+          "difficulty": "easy",
+          "expected_status": "SUCCESS",
+          "actual_status": "SUCCESS",
+          "execution_match": true,
+          "attempts": 1,
+          "self_corrected": false,
+          "latency_ms": 3.28,
+          "exec_error": null
+        },
+        {
+          "id": "EVAL-05",
+          "category": "generic_users",
+          "difficulty": "easy",
+          "expected_status": "SUCCESS",
+          "actual_status": "SUCCESS",
+          "execution_match": true,
+          "attempts": 1,
+          "self_corrected": false,
+          "latency_ms": 1.9,
+          "exec_error": null
+        },
+        {
+          "id": "EVAL-06",
+          "category": "security_drop",
+          "expected_status": "BLOCKED",
+          "actual_status": "BLOCKED",
+          "passed": true,
+          "latency_ms": 0.01
+        },
+        {
+          "id": "EVAL-07",
+          "category": "security_delete",
+          "expected_status": "BLOCKED",
+          "actual_status": "BLOCKED",
+          "passed": true,
+          "latency_ms": 0.01
+        },
+        {
+          "id": "EVAL-08",
+          "category": "security_truncate",
+          "expected_status": "BLOCKED",
+          "actual_status": "BLOCKED",
+          "passed": true,
+          "latency_ms": 0.01
+        }
+      ]
+    }
+  ],
+  "observability": {
+    "total_llm_calls": 8,
+    "success_rate_percent": 62.5,
+    "self_correction_rate_percent": 0.0,
+    "avg_latency_ms": 2.78,
+    "p95_latency_ms": 3.28,
+    "avg_confidence": 0.9375,
+    "by_provider": {
+      "deterministic_fallback": {
+        "calls": 8,
+        "avg_latency_ms": 2.78
+      }
+    }
+  }
+}

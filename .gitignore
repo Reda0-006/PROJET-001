@@ -1,0 +1,29 @@
+# Python & environnements virtuels
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Secrets & configuration locale
+.env
+
+# Bases SQLite locales & artefacts temporaires
+*.db
+*.sqlite
+*.sqlite3
+
+# Caches d'outils
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

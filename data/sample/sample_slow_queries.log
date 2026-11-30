@@ -1,0 +1,5 @@
+2026-11-10 14:15:22 UTC [5412]: [1-1] user=prod_app,db=ecommerce_db LOG:  duration: 4850.25 ms  statement: SELECT id, email, full_name, solde FROM clients WHERE pays = 'France' AND solde >= 25000 ORDER BY date_inscription DESC LIMIT 50;
+2026-11-10 14:18:05 UTC [5415]: [2-1] user=prod_app,db=ecommerce_db LOG:  duration: 12500.80 ms  statement: SELECT * FROM orders WHERE status = 'PENDING' ORDER BY amount DESC;
+2026-11-10 14:22:40 UTC [5420]: [3-1] user=prod_app,db=ecommerce_db LOG:  duration: 1850.10 ms  statement: SELECT u.id, u.email, o.amount FROM users u JOIN orders o ON o.user_id = u.id WHERE u.pays = 'Allemagne' AND o.amount > 500;
+2026-11-10 14:30:11 UTC [5433]: [4-1] user=prod_app,db=ecommerce_db LOG:  duration: 820.40 ms  statement: SELECT id, code_promo, reduction FROM vouchers WHERE actif = 1 AND date_expiration > '2026-12-31';
+

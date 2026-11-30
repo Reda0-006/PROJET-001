@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  dba-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dba_copilot_agent
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://dba_readonly:ReadOnlyPass123@postgres-db:5432/ecommerce_db
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LOG_LEVEL=INFO
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    networks:
+      - dba_network
+
+  postgres-db:
+    image: postgres:16-alpine
+    container_name: dba_target_postgres
+    restart: unless-stopped
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=pg_stat_statements"
+      - "-c"
+      - "pg_stat_statements.track=all"
+    environment:
+      - POSTGRES_DB=ecommerce_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=SuperSecretAdminPassword123!
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dba_network
+
+volumes:
+  pgdata:
+
+networks:
+  dba_network:
+    driver: bridge
+

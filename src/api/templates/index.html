@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBA Copilot Agent - Dashboard Développeur</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0fdf4', 500: '#22c55e', 600: '#16a34a', 700: '#15803d' },
+            darkbg: '#0f172a',
+            darkcard: '#1e293b',
+            darkborder: '#334155'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    pre code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-[#0f172a] text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-[#1e293b]/70 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i class="fa-solid fa-database text-white text-lg"></i>
+        </div>
+        <div>
+          <span class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            DBA Copilot Agent
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              v1.0.0
+            </span>
+          </span>
+          <p class="text-xs text-slate-400">Optimisation SGBD, Analyse EXPLAIN & Text-to-SQL Sécurisé</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          API Active : <code class="text-emerald-400">http://localhost:8000</code>
+        </div>
+        <a href="/docs" target="_blank" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-book-open"></i> Swagger API
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full mt-6">
+    <nav class="flex flex-wrap gap-2 border-b border-slate-800 pb-3" aria-label="Tabs">
+      <button onclick="switchTab('audit')" id="tab-btn-audit" class="tab-btn active px-3.5 py-2 rounded-lg font-medium text-xs sm:text-sm transition flex items-center gap-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+        <i class="fa-solid fa-magnifying-glass-chart"></i> 1. Audit & Analyse SQL
+      </button>
+      <button onclick="switchTab('slowlog')" id="tab-btn-slowlog" class="tab-btn px-3.5 py-2 rounded-lg font-medium text-xs sm:text-sm transition flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+        <i class="fa-solid fa-clock-rotate-left"></i> 2. Journal Requêtes Lentes
+      </button>
+      <button onclick="switchTab('text2sql')" id="tab-btn-text2sql" class="tab-btn px-3.5 py-2 rounded-lg font-medium text-xs sm:text-sm transition flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> 3. Text-to-SQL
+      </button>
+      <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="tab-btn px-3.5 py-2 rounded-lg font-medium text-xs sm:text-sm transition flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+        <i class="fa-solid fa-chart-line"></i> 4. Simulateur What-If
+      </button>
+      <button onclick="switchTab('governance')" id="tab-btn-governance" class="tab-btn px-3.5 py-2 rounded-lg font-medium text-xs sm:text-sm transition flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+        <i class="fa-solid fa-shield-halved"></i> 5. Gouvernance & Historique
+      </button>
+    </nav>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
+
+    <!-- TAB 1 : AUDIT & ANALYSE SQL -->
+    <section id="tab-audit" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Colonne Gauche : Formulaire de soumission -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-[#1e293b] p-5 rounded-2xl border border-slate-800 shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-terminal text-emerald-400"></i> Requête SQL à Analyser
+              </h2>
+              <div class="flex items-center gap-2">
+                <label for="audit-dialect" class="text-xs text-slate-400">Dialecte :</label>
+                <select id="audit-dialect" class="bg-slate-900 border border-slate-700 text-xs rounded px-2 py-1 text-slate-300">
+                  <option value="postgresql">PostgreSQL</option>
+                  <option value="mysql">MySQL</option>
+                  <option value="sqlite">SQLite</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Boutons de preset -->
+            <div class="flex flex-wrap gap-2 mb-3">
+              <button onclick="loadSample('slow')" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                ⚡ Requête Lente
+              </button>
+              <button onclick="loadSample('danger')" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-500/30 flex items-center gap-1">
+                🛡️ Requête Destructive
+              </button>
+              <button onclick="loadSample('clients')" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 flex items-center gap-1">
+                👥 Recherche Clients
+              </button>
+            </div>
+
+            <textarea id="sql-input" rows="7" class="w-full bg-[#0f172a] text-slate-200 border border-slate-700 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none placeholder-slate-500" placeholder="Collez votre requête SQL ici..."></textarea>
+
+            <div class="mt-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs text-slate-400 flex items-center gap-1">
+                  Plan EXPLAIN JSON (Optionnel)
+                </span>
+                <button type="button" onclick="toggleExplainInput()" class="text-xs text-emerald-400 hover:underline">
+                  <span id="explain-toggle-label">+ Ajouter un plan simulé</span>
+                </button>
+              </div>
+              <div id="explain-container" class="hidden mt-2">
+                <textarea id="explain-input" rows="5" class="w-full bg-[#0f172a] text-slate-300 border border-slate-700 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder='{"Plan": {"Node Type": "Seq Scan", "Total Cost": 19450.8, "Plan Rows": 248000}}'></textarea>
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center justify-end">
+              <button onclick="runAudit()" id="btn-run-audit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-sm shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition">
+                <i class="fa-solid fa-play"></i> Lancer l'Audit & Optimisation
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Colonne Droite : Résultats du Rapport -->
+        <div class="lg:col-span-6 space-y-4">
+          <div id="audit-results-placeholder" class="bg-[#1e293b] p-8 rounded-2xl border border-slate-800 text-center py-20">
+            <i class="fa-solid fa-microchip text-4xl text-slate-600 mb-3"></i>
+            <h3 class="text-slate-400 font-medium">En attente d'une requête SQL</h3>
+            <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1">Sélectionnez un exemple ou collez votre code SQL pour visualiser le diagnostic de l'Agent DBA.</p>
+          </div>
+
+          <div id="audit-results" class="hidden space-y-4">
+            <!-- Statut & Fingerprint -->
+            <div class="bg-[#1e293b] p-5 rounded-2xl border border-slate-800 shadow-xl space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span id="res-badge-status" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    SUCCESS
+                  </span>
+                  <span class="text-xs text-slate-400 font-mono" id="res-fingerprint">FP: -</span>
+                </div>
+                <div id="res-health-box" class="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  <i class="fa-solid fa-heart-pulse"></i> Score : <span id="res-health-score">--</span>/100
+                </div>
+              </div>
+
+              <!-- Sanitisation -->
+              <div class="bg-[#0f172a] p-3 rounded-xl border border-slate-800">
+                <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span class="font-semibold text-slate-300"><i class="fa-solid fa-user-shield text-emerald-400"></i> Requête Sanitisée (PII Obfusquées) :</span>
+                  <span id="res-params-count" class="text-emerald-400 text-[11px]">0 paramètre masqué</span>
+                </div>
+                <pre class="text-xs font-mono text-slate-300 overflow-x-auto whitespace-pre-wrap"><code id="res-sanitized-sql"></code></pre>
+              </div>
+
+              <!-- Alerte blocage si BLOCKED -->
+              <div id="res-blocked-banner" class="hidden p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-1">
+                <div class="flex items-center gap-2 font-bold text-sm">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Requête Interceptée & Bloquée
+                </div>
+                <p class="text-xs" id="res-blocked-message"></p>
+                <div class="text-xs font-mono mt-1 text-rose-400" id="res-blocked-reasons"></div>
+              </div>
+
+              <!-- Diagnostics EXPLAIN -->
+              <div id="res-diagnostics-container" class="space-y-2">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Diagnostics Détectés</h4>
+                <div id="res-diagnostics-list" class="space-y-2"></div>
+              </div>
+            </div>
+
+            <!-- Recommandation d'Index -->
+            <div id="res-index-card" class="bg-[#1e293b] p-5 rounded-2xl border border-emerald-500/30 shadow-xl space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-emerald-400 flex items-center gap-2">
+                  <i class="fa-solid fa-bolt"></i> Recommandation d'Index Non-Bloquant
+                </h3>
+                <span id="res-speedup-badge" class="text-xs font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                  +0%
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
+                  <span class="text-slate-400">Table Cible :</span>
+                  <div class="font-bold text-slate-200 mt-0.5" id="res-index-table">-</div>
+                </div>
+                <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
+                  <span class="text-slate-400">Ordre des Clés :</span>
+                  <div class="font-bold text-slate-200 mt-0.5 font-mono" id="res-index-columns">-</div>
+                </div>
+              </div>
+
+              <!-- Code DDL & Switcher ORM -->
+              <div class="bg-[#0f172a] p-3 rounded-xl border border-slate-800 relative group">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800">
+                    <button id="btn-format-sql" onclick="setFormat('sql')" class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">SQL DDL</button>
+                    <button id="btn-format-django" onclick="setFormat('django')" class="px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200">Django</button>
+                    <button id="btn-format-sqlalchemy" onclick="setFormat('sqlalchemy')" class="px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200">SQLAlchemy</button>
+                    <button id="btn-format-prisma" onclick="setFormat('prisma')" class="px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200">Prisma</button>
+                  </div>
+                  <button onclick="copyDDL()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition flex items-center gap-1 border border-slate-700">
+                    <i class="fa-regular fa-copy"></i> Copier
+                  </button>
+                </div>
+                <pre class="text-xs font-mono text-emerald-400 overflow-x-auto whitespace-pre-wrap"><code id="res-index-ddl"></code></pre>
+              </div>
+
+              <!-- Métriques Simulation -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <div class="bg-slate-900/40 p-2 rounded-lg text-center border border-slate-800/80">
+                  <div class="text-[10px] text-slate-500">Coût Initial</div>
+                  <div class="text-xs font-bold text-slate-300 mt-0.5" id="res-stat-cost-init">-</div>
+                </div>
+                <div class="bg-slate-900/40 p-2 rounded-lg text-center border border-slate-800/80">
+                  <div class="text-[10px] text-slate-500">Coût Estimé B-Tree</div>
+                  <div class="text-xs font-bold text-emerald-400 mt-0.5" id="res-stat-cost-pred">-</div>
+                </div>
+                <div class="bg-slate-900/40 p-2 rounded-lg text-center border border-slate-800/80">
+                  <div class="text-[10px] text-slate-500">Accélération</div>
+                  <div class="text-xs font-bold text-teal-400 mt-0.5" id="res-stat-speedup">-</div>
+                </div>
+                <div class="bg-slate-900/40 p-2 rounded-lg text-center border border-slate-800/80">
+                  <div class="text-[10px] text-slate-500">Empreinte Disque</div>
+                  <div class="text-xs font-bold text-sky-400 mt-0.5" id="res-stat-size">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2 : SLOW QUERY LOG (JOURNAL) -->
+    <section id="tab-slowlog" class="hidden space-y-6">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <div class="bg-[#1e293b] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-emerald-400"></i> Ingestion & Diagnostic du Journal des Requêtes Lentes
+            </h2>
+            <button onclick="loadSampleSlowLog()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition flex items-center gap-1">
+              📋 Charger extrait PostgreSQL
+            </button>
+          </div>
+          <p class="text-xs text-slate-400">
+            Collez les lignes de votre journal de requêtes lentes (PostgreSQL <code>duration: X ms</code> ou MySQL <code># Query_time: X</code>). L'Agent identifie les plus coûteuses et génère les index correspondants.
+          </p>
+
+          <textarea id="slowlog-input" rows="6" class="w-full bg-[#0f172a] text-slate-200 border border-slate-700 rounded-xl p-3 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none placeholder-slate-500" placeholder="Collez votre slow query log ici..."></textarea>
+
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <label for="slowlog-limit" class="text-xs text-slate-400">Nombre de requêtes à auditer :</label>
+              <select id="slowlog-limit" class="bg-slate-900 border border-slate-700 text-xs rounded px-2 py-1 text-slate-300">
+                <option value="3">Top 3 plus lentes</option>
+                <option value="5" selected>Top 5 plus lentes</option>
+                <option value="10">Top 10 plus lentes</option>
+              </select>
+            </div>
+            <button onclick="runSlowLogAudit()" id="btn-run-slowlog" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-sm shadow transition flex items-center gap-2">
+              <i class="fa-solid fa-bolt"></i> Extraire & Optimiser
+            </button>
+          </div>
+        </div>
+
+        <!-- Résultats Slow Log -->
+        <div id="slowlog-results" class="hidden space-y-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>Requêtes détectées : <strong id="slowlog-stat-found" class="text-emerald-400 font-bold">0</strong></span>
+            <span>Requêtes auditées : <strong id="slowlog-stat-analyzed" class="text-slate-200 font-bold">0</strong></span>
+          </div>
+          <div id="slowlog-cards-container" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3 : TEXT-TO-SQL (ASSISTANT) -->
+    <section id="tab-text2sql" class="hidden space-y-6">
+      <div class="max-w-4xl mx-auto space-y-6">
+        <div class="bg-[#1e293b] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Traduction Langage Naturel vers SQL Sécurisé
+            </h2>
+            <span class="text-xs text-slate-400 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-800">
+              Garde-fous Zero-Hallucination
+            </span>
+          </div>
+
+          <!-- Presets -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="setPrompt('Donne-moi les 10 meilleurs clients par chiffre d\'affaires total')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              🏆 Top 10 clients par CA
+            </button>
+            <button onclick="setPrompt('Quels sont les clients sans aucune commande passée ?')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              🔍 Clients sans commande
+            </button>
+            <button onclick="setPrompt('Combien de commandes ont été passées ce mois-ci par statut ?')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              📊 Commandes du mois par statut
+            </button>
+          </div>
+
+          <div class="relative">
+            <input id="prompt-input" type="text" class="w-full bg-[#0f172a] text-slate-200 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none placeholder-slate-500 pr-28" placeholder="Ex: Donne-moi la liste des 5 derniers clients inscrits..." value="Donne-moi les 10 meilleurs clients par chiffre d'affaires" />
+            <button onclick="runTextToSQL()" id="btn-run-t2sql" class="absolute right-1.5 top-1.5 bottom-1.5 px-4 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-sparkles"></i> Générer
+            </button>
+          </div>
+        </div>
+
+        <!-- Résultat Text-to-SQL -->
+        <div id="t2sql-results" class="hidden bg-[#1e293b] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+              <i class="fa-solid fa-check-circle text-emerald-400"></i> Requête SQL Produite
+            </h3>
+            <div class="flex items-center gap-2" id="t2sql-safeties"></div>
+          </div>
+
+          <div class="bg-[#0f172a] p-4 rounded-xl border border-slate-800 relative">
+            <button onclick="copyGeneratedSQL()" class="absolute top-3 right-3 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition border border-slate-700">
+              <i class="fa-regular fa-copy"></i> Copier
+            </button>
+            <pre class="text-xs font-mono text-sky-400 overflow-x-auto whitespace-pre-wrap"><code id="t2sql-code"></code></pre>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Tables mobilisées :</span>
+            <div id="t2sql-tables" class="flex items-center gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4 : SIMULATEUR WHAT-IF -->
+    <section id="tab-simulator" class="hidden space-y-6">
+      <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div class="md:col-span-6 bg-[#1e293b] p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+          <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-emerald-400"></i> Paramètres de Simulation
+          </h2>
+          <p class="text-xs text-slate-400">
+            Évaluez mathématiquement le différentiel de coût et l'empreinte disque B-Tree sans créer physiquement d'index (moteur HypoPG virtuel).
+          </p>
+
+          <div class="space-y-4 pt-2">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Coût Estimé Initial (EXPLAIN Cost) :</label>
+              <div class="flex items-center gap-3">
+                <input id="sim-cost" type="number" step="100" value="19500" class="w-full bg-[#0f172a] border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Volume de la Table (Nombre de Lignes) :</label>
+              <div class="flex items-center gap-3">
+                <input id="sim-rows" type="number" step="10000" value="250000" class="w-full bg-[#0f172a] border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2">
+              <input id="sim-equality" type="checkbox" checked class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-emerald-600 focus:ring-emerald-500" />
+              <label for="sim-equality" class="text-xs text-slate-300">Contient une clause d'égalité stricte (=)</label>
+            </div>
+
+            <button onclick="runSimulation()" class="w-full mt-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium text-sm shadow transition">
+              Calculer le Gain Mathématique
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 bg-[#1e293b] p-6 rounded-2xl border border-slate-800 shadow-xl flex flex-col justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-square-poll-vertical text-emerald-400"></i> Métriques Prédictives
+          </h2>
+
+          <div class="space-y-4 my-auto py-4">
+            <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-center">
+              <span class="text-xs text-slate-400">Gain de Coût Prédit</span>
+              <div class="text-3xl font-extrabold text-emerald-400 mt-1" id="sim-res-gain">+98.5%</div>
+              <div class="text-xs text-emerald-500/80 mt-0.5" id="sim-res-speedup">Accélération estimée : x66.7</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-lg bg-slate-900/40 border border-slate-800 text-center">
+                <span class="text-slate-500">Coût Prédit B-Tree</span>
+                <div class="text-sm font-bold text-slate-200 mt-0.5" id="sim-res-cost">292.5</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-900/40 border border-slate-800 text-center">
+                <span class="text-slate-500">Taille de l'Index</span>
+                <div class="text-sm font-bold text-sky-400 mt-0.5" id="sim-res-size">~16.5 Mo</div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center gap-2">
+              <i class="fa-solid fa-circle-check"></i>
+              <span id="sim-res-recom">Confiance : TRÈS FORTE (FORTEMENT RECOMMANDÉ)</span>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-500 text-center">
+            Modèle d'estimation calibré selon le coût I/O séquentiel vs log(N) B-Tree PostgreSQL/MySQL.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5 : GOUVERNANCE & AUDIT TRAIL -->
+    <section id="tab-governance" class="hidden space-y-6">
+      <div class="max-w-6xl mx-auto space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved text-emerald-400"></i> Journal d'Audit & Gouvernance
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Traçabilité complète des requêtes analysées et historiques de sécurité.</p>
+          </div>
+          <button onclick="loadAuditLogs()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-arrows-rotate"></i> Rafraîchir
+          </button>
+        </div>
+
+        <!-- 4 Cartes KPI -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-[#1e293b] p-4 rounded-2xl border border-slate-800 shadow">
+            <div class="text-xs text-slate-400">Total Audits Réalisés</div>
+            <div class="text-2xl font-bold text-slate-100 mt-1" id="gov-kpi-total">0</div>
+          </div>
+          <div class="bg-[#1e293b] p-4 rounded-2xl border border-slate-800 shadow">
+            <div class="text-xs text-rose-400">Requêtes Bloquées</div>
+            <div class="text-2xl font-bold text-rose-400 mt-1" id="gov-kpi-blocked">0</div>
+          </div>
+          <div class="bg-[#1e293b] p-4 rounded-2xl border border-slate-800 shadow">
+            <div class="text-xs text-emerald-400">Analyses Validées</div>
+            <div class="text-2xl font-bold text-emerald-400 mt-1" id="gov-kpi-success">0</div>
+          </div>
+          <div class="bg-[#1e293b] p-4 rounded-2xl border border-slate-800 shadow">
+            <div class="text-xs text-teal-400">Gain Moyen Prédit</div>
+            <div class="text-2xl font-bold text-teal-400 mt-1" id="gov-kpi-gain">+0%</div>
+          </div>
+        </div>
+
+        <!-- Table des Logs Récents -->
+        <div class="bg-[#1e293b] rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Événements d'Audit Récents</span>
+            <span class="text-[11px] text-slate-500 font-mono">SQLite: dba_audit_trail.db</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                <tr>
+                  <th class="px-4 py-3">Horodatage</th>
+                  <th class="px-4 py-3">Statut</th>
+                  <th class="px-4 py-3">Score</th>
+                  <th class="px-4 py-3">Gain</th>
+                  <th class="px-4 py-3">Fingerprint</th>
+                  <th class="px-4 py-3">Action / DDL</th>
+                </tr>
+              </thead>
+              <tbody id="gov-table-body" class="divide-y divide-slate-800 font-mono">
+                <tr>
+                  <td colspan="6" class="text-center py-8 text-slate-500 font-sans">Chargement des données...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800 bg-[#0f172a] py-4 text-center text-xs text-slate-500">
+    Agent DBA Copilot &bull; Développé pour la gestion et l'optimisation intelligente de bases de données.
+  </footer>
+
+  <!-- Scripts d'interaction UI -->
+  <script>
+    let lastRecommendation = null;
+    let currentFormat = 'sql';
+
+    function switchTab(tabId) {
+      ['audit', 'slowlog', 'text2sql', 'simulator', 'governance'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        if (el) el.classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (btn) {
+          btn.classList.remove('bg-emerald-500/10', 'text-emerald-400', 'border', 'border-emerald-500/30');
+          btn.classList.add('text-slate-400');
+        }
+      });
+      const activeEl = document.getElementById(`tab-${tabId}`);
+      if (activeEl) activeEl.classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-emerald-500/10', 'text-emerald-400', 'border', 'border-emerald-500/30');
+        activeBtn.classList.remove('text-slate-400');
+      }
+
+      if (tabId === 'governance') {
+        loadAuditLogs();
+      }
+    }
+
+    function toggleExplainInput() {
+      const container = document.getElementById('explain-container');
+      const label = document.getElementById('explain-toggle-label');
+      if (container.classList.contains('hidden')) {
+        container.classList.remove('hidden');
+        label.textContent = "- Masquer le plan simulé";
+      } else {
+        container.classList.add('hidden');
+        label.textContent = "+ Ajouter un plan simulé";
+      }
+    }
+
+    const samples = {
+      slow: {
+        sql: `SELECT id, email, full_name, solde_compte \nFROM clients \nWHERE pays = 'France' \n  AND solde_compte >= 25000 \nORDER BY date_inscription DESC \nLIMIT 20;`,
+        explain: JSON.stringify({
+          "Plan": {
+            "Node Type": "Seq Scan",
+            "Relation Name": "clients",
+            "Total Cost": 19450.8,
+            "Plan Rows": 248000,
+            "Actual Rows": 248000,
+            "Filter": "(pays = 'France'::text AND solde_compte >= 25000)"
+          }
+        }, null, 2)
+      },
+      danger: {
+        sql: `DELETE FROM clients; -- suppression massive sans WHERE`,
+        explain: ""
+      },
+      clients: {
+        sql: `SELECT id, nom, email FROM users WHERE pays = 'Espagne' AND score > 500 ORDER BY date_inscr DESC LIMIT 10;`,
+        explain: ""
+      }
+    };
+
+    function loadSample(key) {
+      const s = samples[key];
+      document.getElementById('sql-input').value = s.sql;
+      if (s.explain) {
+        document.getElementById('explain-input').value = s.explain;
+        document.getElementById('explain-container').classList.remove('hidden');
+        document.getElementById('explain-toggle-label').textContent = "- Masquer le plan simulé";
+      }
+    }
+
+    loadSample('slow');
+
+    function loadSampleSlowLog() {
+      document.getElementById('slowlog-input').value = 
+`2026-11-10 14:15:22 UTC [5412]: [1-1] user=prod_app,db=ecommerce_db LOG:  duration: 4850.25 ms  statement: SELECT id, email, full_name, solde FROM clients WHERE pays = 'France' AND solde >= 25000 ORDER BY date_inscription DESC LIMIT 50;
+2026-11-10 14:18:05 UTC [5415]: [2-1] user=prod_app,db=ecommerce_db LOG:  duration: 12500.80 ms  statement: SELECT * FROM orders WHERE status = 'PENDING' ORDER BY amount DESC;
+2026-11-10 14:22:40 UTC [5420]: [3-1] user=prod_app,db=ecommerce_db LOG:  duration: 1850.10 ms  statement: SELECT u.id, u.email, o.amount FROM users u JOIN orders o ON o.user_id = u.id WHERE u.pays = 'Allemagne' AND o.amount > 500;
+2026-11-10 14:30:11 UTC [5433]: [4-1] user=prod_app,db=ecommerce_db LOG:  duration: 820.40 ms  statement: SELECT id, code_promo, reduction FROM vouchers WHERE actif = 1 AND date_expiration > '2026-12-31';`;
+    }
+
+    async function runSlowLogAudit() {
+      const content = document.getElementById('slowlog-input').value.trim();
+      const limit = parseInt(document.getElementById('slowlog-limit').value, 10);
+      if (!content) {
+        alert("Veuillez coller ou charger un extrait de journal de requêtes lentes.");
+        return;
+      }
+
+      const btn = document.getElementById('btn-run-slowlog');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Traitement...';
+      btn.disabled = true;
+
+      try {
+        const resp = await fetch('/api/v1/analyze/slowlog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ log_content: content, dialect: 'postgresql', limit: limit })
+        });
+        const data = await resp.json();
+        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Extraire & Optimiser';
+        btn.disabled = false;
+
+        document.getElementById('slowlog-results').classList.remove('hidden');
+        document.getElementById('slowlog-stat-found').textContent = data.total_queries_found;
+        document.getElementById('slowlog-stat-analyzed').textContent = data.analyzed_count;
+
+        const container = document.getElementById('slowlog-cards-container');
+        container.innerHTML = '';
+
+        (data.slowest_queries || []).forEach((q, i) => {
+          const card = document.createElement('div');
+          card.className = 'bg-[#1e293b] p-5 rounded-2xl border border-slate-800 shadow-xl space-y-3';
+          const dur = q.logged_duration_ms ? q.logged_duration_ms.toLocaleString() + ' ms' : 'N/A';
+          const score = q.explain_diagnosis ? q.explain_diagnosis.health_score + '/100' : 'N/A';
+          const ddl = q.index_recommendation && q.index_recommendation.has_recommendation ? q.index_recommendation.ddl : 'Aucun index requis';
+          const gain = q.index_recommendation && q.index_recommendation.simulation ? `+${q.index_recommendation.simulation.gain_percent}%` : '';
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">#${i+1} • ${dur}</span>
+                <span class="text-xs text-slate-400 font-mono">Moteur : ${q.source_engine || 'generic'}</span>
+              </div>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">Score Santé : ${score}</span>
+            </div>
+            <div class="bg-[#0f172a] p-2.5 rounded-lg border border-slate-800 text-xs font-mono text-slate-300 overflow-x-auto whitespace-pre-wrap">
+              ${q.sanitized_sql}
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
+              <div class="text-xs space-y-0.5">
+                <div class="text-[10px] text-slate-500">INDEX RECOMMANDÉ :</div>
+                <code class="text-emerald-400 font-mono text-xs">${ddl}</code>
+              </div>
+              ${gain ? `<span class="text-xs font-bold text-teal-400 bg-teal-500/10 px-2 py-1 rounded border border-teal-500/20">Gain : ${gain}</span>` : ''}
+            </div>
+          `;
+          container.appendChild(card);
+        });
+
+      } catch (err) {
+        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Extraire & Optimiser';
+        btn.disabled = false;
+        alert("Erreur lors de l'analyse du slowlog : " + err.message);
+      }
+    }
+
+    async function runAudit() {
+      const sql = document.getElementById('sql-input').value.trim();
+      const dialect = document.getElementById('audit-dialect').value;
+      let explainData = null;
+      const explainStr = document.getElementById('explain-input').value.trim();
+      if (explainStr) {
+        try { explainData = JSON.parse(explainStr); } catch (e) {
+          alert("Erreur de syntaxe JSON dans le plan EXPLAIN.");
+          return;
+        }
+      }
+
+      if (!sql) {
+        alert("Veuillez saisir une requête SQL.");
+        return;
+      }
+
+      const btn = document.getElementById('btn-run-audit');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyse en cours...';
+      btn.disabled = true;
+
+      try {
+        const resp = await fetch('/api/v1/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: sql, dialect: dialect, explain_plan: explainData })
+        });
+
+        const data = await resp.json();
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Lancer l\'Audit & Optimisation';
+        btn.disabled = false;
+
+        document.getElementById('audit-results-placeholder').classList.add('hidden');
+        document.getElementById('audit-results').classList.remove('hidden');
+
+        if (!resp.ok && data.detail) {
+          const d = data.detail;
+          document.getElementById('res-badge-status').textContent = d.status;
+          document.getElementById('res-badge-status').className = 'px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30';
+          document.getElementById('res-fingerprint').textContent = '';
+          document.getElementById('res-health-box').classList.add('hidden');
+          document.getElementById('res-sanitized-sql').textContent = sql;
+          document.getElementById('res-params-count').textContent = 'Analyse interrompue';
+          document.getElementById('res-blocked-banner').classList.remove('hidden');
+          document.getElementById('res-blocked-message').textContent = d.message;
+          document.getElementById('res-blocked-reasons').textContent = 'Motifs de blocage : ' + JSON.stringify(d.reasons);
+          document.getElementById('res-diagnostics-container').classList.add('hidden');
+          document.getElementById('res-index-card').classList.add('hidden');
+          return;
+        }
+
+        document.getElementById('res-blocked-banner').classList.add('hidden');
+        document.getElementById('res-badge-status').textContent = data.status;
+        document.getElementById('res-badge-status').className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+        document.getElementById('res-fingerprint').textContent = 'FP: ' + (data.fingerprint || 'N/A');
+        document.getElementById('res-sanitized-sql').textContent = data.sanitized_sql || sql;
+        document.getElementById('res-params-count').textContent = (data.extracted_parameters_count || 0) + ' constante(s) masquée(s)';
+
+        if (data.explain_diagnosis) {
+          document.getElementById('res-health-box').classList.remove('hidden');
+          document.getElementById('res-health-score').textContent = data.explain_diagnosis.health_score;
+          
+          const diagList = document.getElementById('res-diagnostics-list');
+          diagList.innerHTML = '';
+          data.explain_diagnosis.diagnostics.forEach(item => {
+            const el = document.createElement('div');
+            el.className = 'p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1';
+            el.innerHTML = `
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.severity === 'CRITICAL' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${item.severity}</span>
+                <span class="font-semibold text-slate-200">${item.message}</span>
+              </div>
+              <div class="text-slate-400 pl-2 border-l border-slate-700 mt-1">💡 Action : ${item.action}</div>
+            `;
+            diagList.appendChild(el);
+          });
+          document.getElementById('res-diagnostics-container').classList.remove('hidden');
+        } else {
+          document.getElementById('res-health-box').classList.add('hidden');
+          document.getElementById('res-diagnostics-container').classList.add('hidden');
+        }
+
+        const idx = data.index_recommendation;
+        if (idx && idx.has_recommendation) {
+          lastRecommendation = idx;
+          document.getElementById('res-index-card').classList.remove('hidden');
+          document.getElementById('res-index-table').textContent = idx.table;
+          document.getElementById('res-index-columns').textContent = (idx.ordered_columns || []).join(' → ');
+          setFormat('sql');
+
+          if (idx.simulation) {
+            document.getElementById('res-speedup-badge').textContent = `+${idx.simulation.gain_percent}%`;
+            document.getElementById('res-stat-cost-init').textContent = idx.simulation.current_cost.toLocaleString();
+            document.getElementById('res-stat-cost-pred').textContent = idx.simulation.simulated_cost.toLocaleString();
+            document.getElementById('res-stat-speedup').textContent = `x${idx.simulation.speedup_factor}`;
+          }
+          if (idx.estimated_size) {
+            document.getElementById('res-stat-size').textContent = `~${idx.estimated_size.estimated_mb} Mo`;
+          }
+        } else {
+          document.getElementById('res-index-card').classList.add('hidden');
+        }
+
+      } catch (err) {
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Lancer l\'Audit & Optimisation';
+        btn.disabled = false;
+        alert("Erreur de communication : " + err.message);
+      }
+    }
+
+    function setFormat(fmt) {
+      currentFormat = fmt;
+      ['sql', 'django', 'sqlalchemy', 'prisma'].forEach(f => {
+        const b = document.getElementById(`btn-format-${f}`);
+        if (!b) return;
+        if (f === fmt) {
+          b.className = 'px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else {
+          b.className = 'px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200';
+        }
+      });
+
+      if (!lastRecommendation) return;
+      const table = lastRecommendation.table || 'table';
+      const cols = lastRecommendation.ordered_columns || [];
+      const idxName = lastRecommendation.index_name || `idx_${table}_${cols.join('_')}`;
+
+      if (fmt === 'sql') {
+        document.getElementById('res-index-ddl').textContent = lastRecommendation.ddl;
+      } else if (fmt === 'django') {
+        document.getElementById('res-index-ddl').textContent =
+`# Dans votre fichier migrations.py Django :
+migrations.AddIndex(
+    model_name='${table.toLowerCase()}',
+    index=models.Index(
+        fields=[${cols.map(c => `'${c}'`).join(', ')}],
+        name='${idxName}'
+    ),
+)`;
+      } else if (fmt === 'sqlalchemy') {
+        const cls = table.charAt(0).toUpperCase() + table.slice(1);
+        document.getElementById('res-index-ddl').textContent =
+`# Dans votre modèle SQLAlchemy :
+from sqlalchemy import Index
+
+Index('${idxName}', ${cols.map(c => `${cls}.${c}`).join(', ')})`;
+      } else if (fmt === 'prisma') {
+        const model = table.charAt(0).toUpperCase() + table.slice(1);
+        document.getElementById('res-index-ddl').textContent =
+`// Dans votre schema.prisma :
+model ${model} {
+  // ... champs
+  @@index([${cols.join(', ')}], name: "${idxName}")
+}`;
+      }
+    }
+
+    function copyDDL() {
+      const code = document.getElementById('res-index-ddl').textContent;
+      navigator.clipboard.writeText(code).then(() => alert("Code copié dans le presse-papiers !"));
+    }
+
+    function copyGeneratedSQL() {
+      const code = document.getElementById('t2sql-code').textContent;
+      navigator.clipboard.writeText(code).then(() => alert("SQL copié dans le presse-papiers !"));
+    }
+
+    function setPrompt(txt) {
+      document.getElementById('prompt-input').value = txt;
+      runTextToSQL();
+    }
+
+    async function runTextToSQL() {
+      const prompt = document.getElementById('prompt-input').value.trim();
+      if (!prompt) return;
+
+      const btn = document.getElementById('btn-run-t2sql');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+      btn.disabled = true;
+
+      try {
+        const resp = await fetch('/api/v1/generate/sql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: prompt, dialect: 'postgresql' })
+        });
+        const data = await resp.json();
+        btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Générer';
+        btn.disabled = false;
+
+        document.getElementById('t2sql-results').classList.remove('hidden');
+        document.getElementById('t2sql-code').textContent = data.generated_sql || data.message;
+
+        const safeties = document.getElementById('t2sql-safeties');
+        safeties.innerHTML = '';
+        if (data.safety_checks) {
+          safeties.innerHTML = `
+            <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Read-Only : ${data.safety_checks.is_read_only ? 'Oui' : 'Non'}</span>
+            <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">LIMIT Guard : ${data.safety_checks.has_limit_guard ? 'Oui' : 'Non'}</span>
+          `;
+        }
+
+        const tablesContainer = document.getElementById('t2sql-tables');
+        tablesContainer.innerHTML = '';
+        (data.tables_involved || []).forEach(tb => {
+          const badge = document.createElement('span');
+          badge.className = 'font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700';
+          badge.textContent = tb;
+          tablesContainer.appendChild(badge);
+        });
+
+      } catch (err) {
+        btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Générer';
+        btn.disabled = false;
+        alert("Erreur lors de la génération SQL : " + err.message);
+      }
+    }
+
+    async function runSimulation() {
+      const cost = parseFloat(document.getElementById('sim-cost').value);
+      const rows = parseInt(document.getElementById('sim-rows').value, 10);
+      const hasEq = document.getElementById('sim-equality').checked;
+
+      try {
+        const resp = await fetch('/api/v1/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current_cost: cost, table_rows: rows, has_equality: hasEq })
+        });
+        const data = await resp.json();
+        const sim = data.simulation;
+        const size = data.estimated_size;
+
+        document.getElementById('sim-res-gain').textContent = `+${sim.gain_percent}%`;
+        document.getElementById('sim-res-speedup').textContent = `Accélération estimée : x${sim.speedup_factor}`;
+        document.getElementById('sim-res-cost').textContent = sim.simulated_cost.toLocaleString();
+        document.getElementById('sim-res-size').textContent = `~${size.estimated_mb} Mo (${size.impact_assessment})`;
+        document.getElementById('sim-res-recom').textContent = `Confiance : ${sim.confidence} (${sim.recommendation})`;
+
+      } catch (err) {
+        alert("Erreur de calcul : " + err.message);
+      }
+    }
+
+    async function loadAuditLogs() {
+      try {
+        const resp = await fetch('/api/v1/audit/logs?limit=25');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const sum = data.summary || {};
+        document.getElementById('gov-kpi-total').textContent = sum.total_audits || 0;
+        document.getElementById('gov-kpi-blocked').textContent = sum.blocked_dangerous_queries || 0;
+        document.getElementById('gov-kpi-success').textContent = sum.successful_audits || 0;
+        document.getElementById('gov-kpi-gain').textContent = `+${sum.average_simulated_gain_percent || 0}%`;
+
+        const tbody = document.getElementById('gov-table-body');
+        tbody.innerHTML = '';
+        const events = data.recent_events || [];
+        if (events.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-500 font-sans">Aucun audit enregistré pour le moment.</td></tr>';
+          return;
+        }
+
+        events.forEach(ev => {
+          const tr = document.createElement('tr');
+          const isBlocked = ev.action_status === 'BLOCKED';
+          tr.className = isBlocked ? 'bg-rose-500/5 hover:bg-rose-500/10' : 'hover:bg-slate-900/40';
+          const timeShort = (ev.timestamp || '').replace('T', ' ').substring(0, 19);
+          const scoreDisplay = ev.health_score !== null ? `${ev.health_score}/100` : '-';
+          const gainDisplay = ev.simulated_gain_percent ? `+${ev.simulated_gain_percent}%` : '-';
+          const ddlDisplay = ev.recommended_ddl ? ev.recommended_ddl.substring(0, 45) + '...' : '-';
+
+          tr.innerHTML = `
+            <td class="px-4 py-2.5 text-slate-400 text-[11px]">${timeShort}</td>
+            <td class="px-4 py-2.5">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isBlocked ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${ev.action_status}</span>
+            </td>
+            <td class="px-4 py-2.5 text-slate-300">${scoreDisplay}</td>
+            <td class="px-4 py-2.5 text-teal-400 font-bold">${gainDisplay}</td>
+            <td class="px-4 py-2.5 text-slate-400 text-[11px]">${ev.fingerprint}</td>
+            <td class="px-4 py-2.5 text-slate-400 text-[11px] truncate max-w-xs" title="${ev.recommended_ddl || ''}">${ddlDisplay}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        console.error("Erreur chargement logs audit:", e);
+      }
+    }
+
+    runSimulation();
+  </script>
+</body>
+</html>
